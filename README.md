@@ -26,7 +26,7 @@ docker run \
     -e ADMIN_USERNAME=admin \
     -e ADMIN_PASSWORD=admin \
     -d \
-    ghcr.io/xw134/nanoshare:latest
+    xw134/nanoshare:latest
 ```
 
 The app will be available at http://localhost:8080.
