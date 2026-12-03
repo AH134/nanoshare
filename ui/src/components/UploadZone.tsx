@@ -1,24 +1,58 @@
-import { TriangleAlert, Upload } from "lucide-react";
+import { FileText, TriangleAlert, Upload } from "lucide-react";
 import { useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { useFiles } from "#/hooks/use-files";
 import type { LinkPayload } from "#/services/link";
 import { LinkOptions } from "./LinkOptions";
 
+type UploadItem = {
+  id: string;
+  fileName: string;
+  progress: number;
+};
+
 export function UploadZone() {
   const [linkOptions, setLinkOptions] = useState<LinkPayload>({
     maxDownloads: null,
     expiresAt: null,
   });
+  const [uploads, setUploads] = useState<UploadItem[]>([]);
+
   const { uploadMutation } = useFiles();
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: async (acceptedFiles) => {
-      for (const file of acceptedFiles) {
+      const batch = acceptedFiles.map((file) => ({
+        id: crypto.randomUUID(),
+        file,
+      }));
+
+      setUploads((current) => [
+        ...current,
+        ...batch.map(({ id, file }) => ({
+          id: id,
+          fileName: file.name,
+          progress: 0,
+        })),
+      ]);
+
+      for (const { id, file } of batch) {
         try {
           await uploadMutation.mutateAsync({
             file,
             linkOptions,
+            onProgress: (progress) => {
+              setUploads((current) =>
+                current.map((upload) =>
+                  upload.id === id ? { ...upload, progress } : upload,
+                ),
+              );
+            },
           });
+          window.setTimeout(() => {
+            setUploads((current) =>
+              current.filter((upload) => upload.id !== id),
+            );
+          }, 5000);
         } catch (err) {
           console.error(err);
         } finally {
@@ -60,6 +94,32 @@ export function UploadZone() {
           </div>
         </div>
       </div>
+      {uploads.length > 0 && (
+        <ul className="list rounded-box border border-base-300 bg-base-100">
+          {uploads.map((upload) => (
+            <li className="list-row" key={upload.id}>
+              <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 p-2">
+                <FileText className="size-4 text-primary" />
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="truncate">{upload.fileName}</p>
+                  <span className="shrink-0 text-md text-base-content/80">
+                    {upload.progress.toFixed(0)}%
+                  </span>
+                </div>
+                <progress
+                  className="progress progress-primary w-full"
+                  value={upload.progress}
+                  max={100}
+                  aria-label={`Uploading ${upload.fileName}`}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
