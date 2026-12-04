@@ -56,6 +56,7 @@ func (a *Application) Mount() http.Handler {
 
 	// middlewares
 	mwChain := middleware.Chain(
+		middleware.SecurityHeaders,
 		middleware.Logging(a.logger),
 		a.sessionManager.LoadAndSave,
 	)
