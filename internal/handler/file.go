@@ -98,6 +98,12 @@ func (h *FileHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	linkToken, err := token.Generate(token.DefaultLength)
+	if err != nil {
+		response.InternalError(w, h.logger, "failed to generate token for file", err)
+		return
+	}
+
 	if err := h.storage.Save(r.Context(), storageKey, file); err != nil {
 		h.logger.Error("failed to save file to storage", "storage_key", storageKey, "error", err)
 		response.Error(w, http.StatusInternalServerError, response.APIError{
@@ -140,12 +146,6 @@ func (h *FileHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		expiresAt.Valid = true
 		expiresAt.V = *linkOptions.ExpiresAt
 
-	}
-
-	linkToken, err := token.Generate(token.DefaultLength)
-	if err != nil {
-		response.InternalError(w, h.logger, "failed to generate token for file", err)
-		return
 	}
 
 	link, err := h.links.Create(database.Link{

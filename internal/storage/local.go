@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -22,7 +23,7 @@ func NewLocalStorage(path string) (*LocalStorage, error) {
 	}, nil
 }
 
-func (s *LocalStorage) Save(ctx context.Context, key string, r io.Reader) error {
+func (s *LocalStorage) Save(ctx context.Context, key string, r io.Reader) (saveErr error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -32,7 +33,16 @@ func (s *LocalStorage) Save(ctx context.Context, key string, r io.Reader) error 
 	if err != nil {
 		return fmt.Errorf("local storage save: %w", err)
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			saveErr = errors.Join(saveErr, fmt.Errorf("local storage close: %w", err))
+		}
+		if saveErr != nil {
+			if err := os.Remove(dst); err != nil && !errors.Is(err, os.ErrNotExist) {
+				saveErr = errors.Join(saveErr, fmt.Errorf("removing partial file: %w", err))
+			}
+		}
+	}()
 
 	if _, err := io.Copy(file, r); err != nil {
 		return fmt.Errorf("local storage save: %w", err)

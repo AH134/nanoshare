@@ -1,55 +1,31 @@
 import { TriangleAlert, Upload } from "lucide-react";
 import { useState } from "react";
 import { useDropzone } from "react-dropzone";
-import { useFiles } from "#/hooks/use-files";
+import { useUploadQueue } from "#/hooks/use-upload-queue";
 import type { LinkPayload } from "#/services/link";
 import { LinkOptions } from "./LinkOptions";
-
-const DEFAULT_LINK_OPTIONS: LinkPayload = {
-  maxDownloads: null,
-  expiresAt: null,
-};
+import { UploadProgressItem } from "./UploadProgressItem";
 
 export function UploadZone() {
-  const [linkOptions, setLinkOptions] = useState(DEFAULT_LINK_OPTIONS);
-  const [failedFiles, setFailedFiles] = useState<string[]>([]);
-  const { uploadMutation } = useFiles();
-
-  const onDrop = async (acceptedFiles: File[]) => {
-    setFailedFiles([]);
-    const failed: string[] = [];
-
-    for (const file of acceptedFiles) {
-      try {
-        await uploadMutation.mutateAsync({ file, linkOptions });
-      } catch (err) {
-        console.error(err);
-        failed.push(file.name);
-      }
-    }
-
-    if (failed.length > 0) {
-      setFailedFiles(failed);
-    }
-
-    setLinkOptions(DEFAULT_LINK_OPTIONS);
-  };
-
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop });
+  const [linkOptions, setLinkOptions] = useState<LinkPayload>({
+    maxDownloads: null,
+    expiresAt: null,
+  });
+  const { uploads, uploadFiles, uploadError } = useUploadQueue();
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop: async (acceptedFiles) => {
+      await uploadFiles(acceptedFiles, linkOptions, () =>
+        setLinkOptions({ maxDownloads: null, expiresAt: null }),
+      );
+    },
+  });
 
   return (
     <div className="flex flex-col gap-4">
-      {failedFiles.length > 0 && (
-        <p role="alert" className="alert alert-error alert-soft mb-4">
-          Failed to upload: {failedFiles.join(", ")}
-        </p>
-      )}
-      {uploadMutation.isError && (
+      {uploadError.isError && (
         <div role="alert" className="alert alert-error alert-soft mb-4">
           <TriangleAlert className="size-5" />
-          <span>
-            {uploadMutation.error?.message ?? "Invalid JSON payload."}
-          </span>
+          <span>{uploadError.error?.message ?? "Invalid JSON payload."}</span>
         </div>
       )}
       <LinkOptions options={linkOptions} onChange={setLinkOptions} />
@@ -71,6 +47,17 @@ export function UploadZone() {
           </div>
         </div>
       </div>
+      {uploads.length > 0 && (
+        <ul className="list rounded-box border border-base-300 bg-base-100">
+          {uploads.map(({ id, fileName, progress }) => (
+            <UploadProgressItem
+              key={id}
+              fileName={fileName}
+              progress={progress}
+            />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
