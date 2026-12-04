@@ -2,7 +2,7 @@ import { FileText } from "lucide-react";
 
 export interface UploadProgressItemProps {
   fileName: string;
-  progress: number;
+  progress: number | "error";
 }
 
 export function UploadProgressItem({
@@ -18,13 +18,18 @@ export function UploadProgressItem({
       <div className="min-w-0">
         <div className="flex items-center justify-between gap-3">
           <p className="truncate">{fileName}</p>
-          <span className="shrink-0 text-md text-base-content/80">
-            {progress.toFixed(0)}%
-          </span>
+          {progress === "error" ? (
+            <span className="badge badge-soft badge-sm badge-error">Error</span>
+          ) : (
+            <span className="shrink-0 text-md text-base-content/80">
+              {progress.toFixed(0)}%
+            </span>
+          )}
         </div>
+
         <progress
           className="progress progress-primary w-full"
-          value={progress}
+          value={progress === "error" ? 0 : progress}
           max={100}
           aria-label={`Uploading ${fileName}`}
         />

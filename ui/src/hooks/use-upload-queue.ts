@@ -5,7 +5,7 @@ import { useFiles } from "./use-files";
 export interface UploadItem {
   id: string;
   fileName: string;
-  progress: number;
+  progress: number | "error";
 }
 
 export function useUploadQueue() {
@@ -48,6 +48,11 @@ export function useUploadQueue() {
           setUploads((current) => current.filter((upload) => upload.id !== id));
         }, 5000);
       } catch (err) {
+        setUploads((current) =>
+          current.map((upload) =>
+            upload.id === id ? { ...upload, progress: "error" } : upload,
+          ),
+        );
         console.error(err);
       } finally {
         onFileSettled();
