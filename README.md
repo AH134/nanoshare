@@ -106,7 +106,8 @@ services:
 | `ADMIN_PASSWORD` | Password for admin login                    | (required)            |
 | `PORT`           | Port the server listens on                  | `8080`                |
 | `DB_PATH`        | Path to SQLite database                     | `./data/nanoshare.db` |
-| `STORAGE_PATH`   | Path were the uploaded files are stored     | `./data/storage/`     |
+| `STORAGE_PATH`   | Path where the uploaded files are stored    | `./data/storage/`     |
+| `UPLOAD_TIMEOUT` | Maximum duration for reading an upload      | `5m`                  |
 | `PROD`           | Makes session cookies `Secure` (HTTPS only) | `false`               |
 
 > [!Warning]
