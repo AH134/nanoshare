@@ -20,10 +20,12 @@ export function useFiles() {
     mutationFn: ({
       file,
       linkOptions,
+      onProgress,
     }: {
       file: File;
       linkOptions: LinkPayload;
-    }) => uploadFile(file, linkOptions),
+      onProgress?: (percent: number) => void;
+    }) => uploadFile(file, linkOptions, onProgress),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fileQueryOptions.queryKey });
     },

@@ -24,20 +24,30 @@ type FileHandler struct {
 	links          *database.LinkRepository
 	sessionManager *scs.SessionManager
 	storage        storage.Storage
+	uploadTimeout  time.Duration
 	logger         *slog.Logger
 }
 
-func NewFileHandler(files *database.FileRepository, links *database.LinkRepository, sessionManager *scs.SessionManager, storage storage.Storage, logger *slog.Logger) *FileHandler {
+func NewFileHandler(files *database.FileRepository, links *database.LinkRepository, sessionManager *scs.SessionManager, storage storage.Storage, uploadTimeout time.Duration, logger *slog.Logger) *FileHandler {
 	return &FileHandler{
 		files:          files,
 		links:          links,
 		sessionManager: sessionManager,
 		storage:        storage,
+		uploadTimeout:  uploadTimeout,
 		logger:         logger.With("handler", "file"),
 	}
 }
 
 func (h *FileHandler) Upload(w http.ResponseWriter, r *http.Request) {
+	rc := http.NewResponseController(w)
+
+	if err := rc.SetReadDeadline(time.Now().Add(h.uploadTimeout)); err != nil {
+		h.logger.Error("Failed to set upload read deadline", "error", err)
+		response.InternalError(w, h.logger, "failed to initialize upload", err)
+		return
+	}
+
 	userID := h.sessionManager.GetInt64(r.Context(), session.DefaultUserIDKey)
 
 	// limit memory usage to 32mb
@@ -53,6 +63,12 @@ func (h *FileHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer r.MultipartForm.RemoveAll()
+
+	if err := rc.SetWriteDeadline(time.Now().Add(h.uploadTimeout)); err != nil {
+		h.logger.Error("Failed to set upload write deadline", "error", err)
+		response.InternalError(w, h.logger, "failed to initialize upload", err)
+		return
+	}
 
 	file, fileHeader, err := r.FormFile(DefaultFileKey)
 	if errors.Is(err, http.ErrMissingFile) {
@@ -93,6 +109,12 @@ func (h *FileHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	storageKey, err := token.Generate(token.DefaultLength)
+	if err != nil {
+		response.InternalError(w, h.logger, "failed to generate token for file", err)
+		return
+	}
+
+	linkToken, err := token.Generate(token.DefaultLength)
 	if err != nil {
 		response.InternalError(w, h.logger, "failed to generate token for file", err)
 		return
@@ -140,12 +162,6 @@ func (h *FileHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		expiresAt.Valid = true
 		expiresAt.V = *linkOptions.ExpiresAt
 
-	}
-
-	linkToken, err := token.Generate(token.DefaultLength)
-	if err != nil {
-		response.InternalError(w, h.logger, "failed to generate token for file", err)
-		return
 	}
 
 	link, err := h.links.Create(database.Link{
